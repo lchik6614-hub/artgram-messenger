@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARTgram Network</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #3390ec;
+            --bg-color: #f1f1f1;
+            --sidebar-bg: #ffffff;
+            --chat-bg: #ffffff;
+            --text-color: #000000;
+            --secondary-text: #707579;
+            --input-bg: #ffffff;
+            --msg-sent-bg: #eeffde;
+            --msg-received-bg: #ffffff;
+            --border-color: #dfe1e5;
+            --hover-color: #f4f4f5;
+        }
+
+        body.dark-mode {
+            --bg-color: #0f0f0f;
+            --sidebar-bg: #212121;
+            --chat-bg: #0f0f0f;
+            --text-color: #ffffff;
+            --secondary-text: #aaaaaa;
+            --input-bg: #212121;
+            --msg-sent-bg: #3390ec;
+            --msg-received-bg: #212121;
+            --border-color: #2f2f2f;
+            --hover-color: #2c2c2c;
+        }
+
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg-color); height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; transition: background 0.3s; }
+
+        #auth-screen { background: var(--sidebar-bg); padding: 40px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); text-align: center; width: 320px; display: flex; flex-direction: column; gap: 15px; color: var(--text-color); z-index: 100; }
+        .logo-text { font-size: 28px; font-weight: bold; color: var(--primary-color); margin-bottom: 10px; }
+        input, textarea { padding: 12px; border: 1px solid var(--border-color); border-radius: 12px; outline: none; background: var(--input-bg); color: var(--text-color); font-size: 15px; }
+        .btn-primary { background: var(--primary-color); color: white; border: none; padding: 14px; border-radius: 12px; cursor: pointer; font-weight: 600; width: 100%; }
+
+        #app-screen { width: 100%; height: 100%; max-width: 1600px; background: var(--chat-bg); display: none; box-shadow: 0 0 30px rgba(0,0,0,0.1); position: relative; overflow: hidden; }
+        .sidebar { width: 420px; border-right: 1px solid var(--border-color); display: flex; flex-direction: column; background: var(--sidebar-bg); color: var(--text-color); flex-shrink: 0; }
+        .sidebar-header { padding: 15px 20px; display: flex; gap: 15px; align-items: center; justify-content: space-between; }
+        .search-container { padding: 0 15px 10px; position: relative; }
+        .search-input { width: 100%; padding: 10px 20px; border-radius: 22px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); box-sizing: border-box; }
+
+        .chat-list { flex: 1; overflow-y: auto; }
+        .chat-item { display: flex; padding: 10px 15px; cursor: pointer; border-radius: 10px; margin: 5px 10px; transition: 0.2s; }
+        .chat-item:hover { background-color: var(--hover-color); }
+        .chat-item.active { background-color: rgba(51, 144, 236, 0.1); }
+        .chat-item.active .chat-name { color: var(--primary-color); font-weight: bold; }
+
+        .avatar { width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, #66ccff, #3390ec); color: white; display: flex; justify-content: center; align-items: center; font-weight: bold; margin-right: 15px; overflow: hidden; flex-shrink: 0; }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .chat-info { flex: 1; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+        .chat-name { font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-color); }
+        .last-message { color: var(--secondary-text); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .main-chat { flex: 1; display: flex; flex-direction: column; background: var(--bg-color); position: relative; }
+        .chat-header { padding: 10px 20px; background: var(--sidebar-bg); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; cursor: pointer; z-index: 10; }
+        .header-info h3 { margin: 0; font-size: 16px; color: var(--text-color); }
+        .header-info span { font-size: 13px; color: var(--secondary-text); }
+
+        .messages-area { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; z-index: 1; }
+        .message { max-width: 60%; padding: 8px 12px; border-radius: 12px; position: relative; font-size: 15px; word-wrap: break-word; }
+
+        .message.received { background: var(--msg-received-bg); align-self: flex-start; color: var(--text-color); border-bottom-left-radius: 2px; }
+        .message.sent { background: var(--msg-sent-bg) !important; align-self: flex-end; color: #ffffff; border-bottom-right-radius: 2px; }
+        body:not(.dark-mode) .message.sent { color: #000000; }
+
+        .msg-media { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 5px; }
+        .msg-video-rect { width: 300px; border-radius: 10px; object-fit: cover; background: #000; }
+        .msg-audio { width: 200px; }
+        .message-time { float: right; font-size: 11px; opacity: 0.7; margin-left: 8px; }
+
+        .input-area { padding: 10px 20px; background: var(--sidebar-bg); display: flex; align-items: center; gap: 10px; z-index: 10; }
+        .icon-btn { background: none; border: none; font-size: 20px; color: var(--secondary-text); cursor: pointer; padding: 8px; border-radius: 50%; }
+        .icon-btn:hover { background: var(--hover-color); color: var(--primary-color); }
+        .icon-btn.recording { color: red; animation: pulse 1s infinite; background: rgba(255,0,0,0.1); }
+        @keyframes pulse { 50% { opacity: 0.5; } }
+
+        .message-input { flex: 1; padding: 12px; border: none; outline: none; background: var(--input-bg); color: var(--text-color); border-radius: 20px; }
+        .send-btn { background: none; border: none; color: var(--primary-color); font-size: 24px; cursor: pointer; }
+
+        #profile-panel { position: absolute; top: 0; right: -400px; width: 350px; height: 100%; background: var(--sidebar-bg); border-left: 1px solid var(--border-color); transition: 0.3s; z-index: 50; color: var(--text-color); display: flex; flex-direction: column; }
+        #profile-panel.open { right: 0; }
+        .profile-header { background: var(--primary-color); color: white; padding: 30px; text-align: center; position: relative; }
+        .profile-avatar-lg { width: 100px; height: 100px; border-radius: 50%; background: rgba(255,255,255,0.2); margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 40px; overflow: hidden; }
+        .profile-avatar-lg img { width: 100%; height: 100%; object-fit: cover; }
+        .close-profile { position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 24px; cursor: pointer; }
+        .profile-body { padding: 20px; overflow-y: auto; flex: 1; }
+        .info-row { margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
+        .info-label { font-size: 13px; color: var(--secondary-text); }
+        .info-value { font-size: 16px; font-weight: 500; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 200; backdrop-filter: blur(3px); }
+        .modal-content { background: var(--sidebar-bg); padding: 25px; border-radius: 16px; width: 350px; color: var(--text-color); }
+
+        #search-results {
+            position: absolute;
+            top: 70px;
+            left: 15px;
+            right: 15px;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 50;
+            display: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .search-result-item {
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .search-result-item:hover { background: var(--hover-color); }
+        .search-result-item:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+
+    <audio id="sound-send" src="https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3"></audio>
+    <audio id="sound-receive" src="https://assets.mixkit.co/active_storage/sfx/2356/2356-preview.mp3"></audio>
+
+    <div id="auth-screen">
+        <div class="logo-text">ARTgram</div>
+        <div class="avatar-preview" style="width:80px; height:80px; border-radius:50%; background:#ddd; margin:0 auto; display:flex; align-items:center; justify-content:center; cursor:pointer;" onclick="document.getElementById('reg-avatar-input').click()">
+            <img id="reg-avatar-preview" src="" style="display:none; width:100%; height:100%; border-radius:50%; object-fit:cover;">
+            <span id="reg-avatar-placeholder"><i class="fas fa-camera"></i></span>
+        </div>
+        <input type="file" id="reg-avatar-input" hidden accept="image/*" onchange="previewAvatar(this)">
+
+        <input type="text" id="reg-username" placeholder="@username">
+        <div id="username-error" style="color:red; font-size:12px; display:none;">Занят!</div>
+        <input type="email" id="reg-email" placeholder="Email">
+        <input type="password" id="reg-password" placeholder="Пароль">
+        <input type="text" id="reg-bio" placeholder="О себе">
+        <button class="btn-primary" onclick="register()">Войти / Регистрация</button>
+    </div>
+
+    <div id="app-screen">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <button class="icon-btn" onclick="openSettings()"><i class="fas fa-bars"></i></button>
+                <div class="avatar" id="my-avatar-sm">Me</div>
+                <div style="flex:1;">
+                    <div style="font-weight:600;" id="my-name-sm">User</div>
+                    <div style="font-size:12px; color:var(--secondary-text);">online</div>
+                </div>
+            </div>
+            <div class="search-container">
+                <input type="text" class="search-input" placeholder="Поиск людей и чатов..." oninput="searchGlobal(this.value)">
+                <div id="search-results"></div>
+            </div>
+            <div class="chat-list" id="chat-list-container"></div>
+        </div>
+
+        <div class="main-chat">
+            <div class="chat-header" onclick="toggleProfile()">
+                <div class="header-info">
+                    <h3 id="current-chat-name">Чат</h3>
+                    <span id="current-chat-status"></span>
+                </div>
+                <i class="fas fa-ellipsis-v" style="color:var(--secondary-text);"></i>
+            </div>
+
+            <div class="messages-area" id="messages-area"></div>
+
+            <div class="input-area">
+                <input type="file" id="file-input" hidden onchange="handleFileSelect(this)">
+                <button class="icon-btn" onclick="document.getElementById('file-input').click()"><i class="fas fa-paperclip"></i></button>
+                <button class="icon-btn" id="camera-btn" onmousedown="startVideoRecording()" onmouseup="stopVideoRecording()" onmouseleave="stopVideoRecording()"><i class="fas fa-video"></i></button>
+                <input type="text" class="message-input" id="message-input" placeholder="Сообщение..." disabled>
+                <button class="icon-btn" id="voice-btn" onmousedown="startRecording()" onmouseup="stopRecording()" onmouseleave="stopRecording()"><i class="fas fa-microphone"></i></button>
+                <button class="send-btn" onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+
+        <div id="profile-panel">
+            <div class="profile-header">
+                <button class="close-profile" onclick="toggleProfile()"><i class="fas fa-times"></i></button>
+                <div class="profile-avatar-lg" id="prof-avatar-lg">U</div>
+                <h2 id="prof-name-lg" style="margin:10px 0 5px;">User</h2>
+                <div id="prof-status-lg">@user</div>
+            </div>
+            <div class="profile-body">
+                <div class="info-row">
+                    <div class="info-label">О себе</div>
+                    <div class="info-value" id="prof-bio">...</div>
+                </div>
+                <div class="info-row" id="prof-channel-info" style="display:none;">
+                    <div class="info-label">Подписчиков</div>
+                    <div class="info-value" id="prof-subs">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settings-modal" class="modal">
+        <div class="modal-content">
+            <h3>Настройки</h3>
+            <div style="margin-bottom:15px;">
+                <label>Тема</label>
+                <button class="btn-primary" style="margin-top:5px; padding:8px;" onclick="toggleTheme()">Переключить Светлая/Темная</button>
+            </div>
+            <div style="margin-bottom:15px;">
+                <label>Цвет сообщений</label>
+                <div style="display:flex; gap:10px; margin-top:5px;">
+                    <div style="width:30px; height:30px; background:#3390ec; border-radius:50%; cursor:pointer;" onclick="setColor('#3390ec')"></div>
+                    <div style="width:30px; height:30px; background:#e91e63; border-radius:50%; cursor:pointer;" onclick="setColor('#e91e63')"></div>
+                    <div style="width:30px; height:30px; background:#4caf50; border-radius:50%; cursor:pointer;" onclick="setColor('#4caf50')"></div>
+                </div>
+            </div>
+            <button class="btn-primary" style="margin-bottom:10px;" onclick="openCreateModal('group')">Создать группу</button>
+            <button class="btn-primary" style="margin-bottom:10px; background:#e91e63;" onclick="openCreateModal('channel')">Создать канал</button>
+            <button class="btn-primary" style="background:#ff5252; margin-top:20px;" onclick="logout()">Выйти</button>
+            <button class="btn-primary" style="background:transparent; color:var(--text-color); border:1px solid var(--border-color); margin-top:10px;" onclick="closeSettings()">Закрыть</button>
+        </div>
+    </div>
+
+    <div id="create-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="create-title">Создать</h3>
+            <input type="text" id="new-chat-name" placeholder="Название" style="width:90%; margin-bottom:10px;">
+            <input type="text" id="new-chat-username" placeholder="@username (ссылка)" style="width:90%; margin-bottom:10px;">
+            <textarea id="new-chat-desc" placeholder="Описание" style="width:90%; margin-bottom:10px; padding:10px;"></textarea>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn-primary" style="width:auto; background:#ddd; color:#333;" onclick="closeCreateModal()">Отмена</button>
+                <button class="btn-primary" style="width:auto;" onclick="confirmCreate()">Создать</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const API_URL = window.location.origin;
+    let currentUser = null;
+    let chats = [];
+    let activeChatId = null;
+    let messageCounts = {}; // Храним количество сообщений для каждого чата
+    let settings = JSON.parse(localStorage.getItem('artgram_settings')) || { theme: 'light', color: '#3390ec' };
+    let mediaRecorder, audioChunks = [], videoChunks = [], isRecordingVideo = false;
+
+    applySettings();
+    checkAuth();
+
+    // Опрос сервера каждые 2 секунды
+    setInterval(() => {
+        if (currentUser) {
+            loadChatsList();
+            if (activeChatId) checkNewMessages();
+        }
+    }, 2000);
+
+    function applySettings() {
+        document.documentElement.style.setProperty('--primary-color', settings.color);
+        if (settings.theme === 'dark') document.body.classList.add('dark-mode');
+        else document.body.classList.remove('dark-mode');
+    }
+
+    function toggleTheme() {
+        settings.theme = settings.theme === 'light' ? 'dark' : 'light';
+        localStorage.setItem('artgram_settings', JSON.stringify(settings));
+        applySettings();
+    }
+
+    function setColor(color) {
+        settings.color = color;
+        localStorage.setItem('artgram_settings', JSON.stringify(settings));
+        applySettings();
+    }
+
+    // --- AUTH ---
+    function previewAvatar(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                document.getElementById('reg-avatar-preview').src = e.target.result;
+                document.getElementById('reg-avatar-preview').style.display = 'block';
+                document.getElementById('reg-avatar-placeholder').style.display = 'none';
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    async function register() {
+        const username = document.getElementById('reg-username').value.replace('@', '').toLowerCase();
+        const email = document.getElementById('reg-email').value;
+        const password = document.getElementById('reg-password').value;
+        const bio = document.getElementById('reg-bio').value;
+        const avatarImg = document.getElementById('reg-avatar-preview').src;
+        const hasAvatar = document.getElementById('reg-avatar-preview').style.display === 'block';
+
+        const res = await fetch(`${API_URL}/api/register`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ username, email, password, bio, avatar: hasAvatar ? avatarImg : null })
+        });
+        const data = await res.json();
+        if (data.success) login(username, password);
+        else document.getElementById('username-error').style.display = 'block';
+    }
+
+    async function login(username, password) {
+        if(!password) password = document.getElementById('reg-password').value;
+        const res = await fetch(`${API_URL}/api/login`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (data.success) {
+            currentUser = data.user;
+            localStorage.setItem('artgram_user', JSON.stringify(currentUser));
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('app-screen').style.display = 'flex';
+            document.getElementById('my-name-sm').innerText = currentUser.username;
+            updateAvatar('my-avatar-sm', currentUser.avatar);
+            loadChatsList();
+        } else {
+            alert('Неверный логин или пароль');
+        }
+    }
+
+    function checkAuth() {
+        const saved = localStorage.getItem('artgram_user');
+        if (saved) {
+            currentUser = JSON.parse(saved);
+            login(currentUser.username, currentUser.password);
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem('artgram_user');
+        location.reload();
+    }
+
+    // --- CHATS & SEARCH ---
+    async function loadChatsList() {
+        const res = await fetch(`${API_URL}/api/get_chats`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ username: currentUser.username })
+        });
+        chats = await res.json();
+        renderChatList();
+    }
+
+    async function searchGlobal(query) {
+        const resultsDiv = document.getElementById('search-results');
+        if (query.length < 2) {
+            resultsDiv.style.display = 'none';
+            return;
+        }
+
+        const res = await fetch(`${API_URL}/api/search_user`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ query, current_user: currentUser.username })
+        });
+        const users = await res.json();
+
+        resultsDiv.innerHTML = '';
+        if (users.length > 0) {
+            resultsDiv.style.display = 'block';
+            users.forEach(u => {
+                const div = document.createElement('div');
+                div.className = 'search-result-item';
+                let icon = u.is_chat ? (u.type === 'channel' ? '📢' : '👥') : '👤';
+                let avatarHtml = u.avatar ? `<img src="${u.avatar}" style="width:30px;height:30px;border-radius:50%;">` : icon;
+                div.innerHTML = `<div style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;">${avatarHtml}</div>
+                                 <div>
+                                    <div style="font-weight:bold;">${u.username}</div>
+                                    <div style="font-size:12px; color:var(--secondary-text);">${u.bio}</div>
+                                 </div>`;
+                div.onclick = () => startOrOpenChat(u);
+                resultsDiv.appendChild(div);
+            });
+        } else {
+            resultsDiv.style.display = 'none';
+        }
+    }
+
+    async function startOrOpenChat(user) {
+        document.getElementById('search-results').style.display = 'none';
+        document.querySelector('.search-input').value = '';
+
+        if (user.is_chat) {
+            openChat(user.chat_id);
+        } else {
+            const res = await fetch(`${API_URL}/api/start_chat`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ user1: currentUser.username, user2: user.username })
+            });
+            const data = await res.json();
+            if (data.success) {
+                loadChatsList();
+                openChat(data.chat_id);
+            }
+        }
+    }
+
+    function renderChatList(filter = '') {
+        const container = document.getElementById('chat-list-container');
+        container.innerHTML = '';
+        chats.forEach(chat => {
+            if (chat.name.toLowerCase().includes(filter.toLowerCase())) {
+                const lastMsg = chat.messages.length > 0 ? chat.messages[chat.messages.length - 1] : {text: '', time: ''};
+                let preview = lastMsg.text || '';
+                if(lastMsg.type === 'photo') preview = '📷 Фото';
+                if(lastMsg.type === 'video') preview = '🎥 Видео';
+                if(lastMsg.type === 'voice') preview = '🎤 Голосовое';
+
+                const div = document.createElement('div');
+                div.className = `chat-item ${activeChatId === chat.id ? 'active' : ''}`;
+                div.onclick = () => openChat(chat.id);
+
+                let avatarContent = chat.display_name ? chat.display_name[0].toUpperCase() : chat.name[0].toUpperCase();
+                if(chat.display_avatar) avatarContent = `<img src="${chat.display_avatar}">`;
+                else if(chat.avatar) avatarContent = `<img src="${chat.avatar}">`;
+                if(chat.type === 'channel') avatarContent = '<i class="fas fa-bullhorn"></i>';
+
+                div.innerHTML = `
+                    <div class="avatar">${avatarContent}</div>
+                    <div class="chat-info">
+                        <div class="chat-name">${chat.display_name || chat.name}</div>
+                        <div class="last-message">${preview}</div>
+                    </div>
+                `;
+                container.appendChild(div);
+            }
+        });
+    }
+
+    function openChat(id) {
+        activeChatId = id;
+        const chat = chats.find(c => c.id === id);
+        document.getElementById('current-chat-name').innerText = chat.display_name || chat.name;
+        document.getElementById('current-chat-status').innerText = chat.type === 'channel' ? `${chat.subscribers} подписчиков` : 'online';
+
+        const input = document.getElementById('message-input');
+        input.disabled = (chat.type === 'channel' && chat.owner !== currentUser.username);
+        input.placeholder = input.disabled ? 'Только чтение' : 'Сообщение...';
+
+        window.currentProfileData = chat;
+        renderChatList();
+        loadMessages(id);
+        document.getElementById('profile-panel').classList.remove('open');
+    }
+
+    async function checkNewMessages() {
+        const res = await fetch(`${API_URL}/api/get_messages`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ chat_id: activeChatId })
+        });
+        const data = await res.json();
+
+        // Обновляем только если количество сообщений изменилось
+        if (data.count !== messageCounts[activeChatId]) {
+            messageCounts[activeChatId] = data.count;
+            renderMessages(data.messages);
+
+            // Звук если новое сообщение не от меня
+            const lastMsg = data.messages[data.messages.length - 1];
+            if (lastMsg && lastMsg.from !== currentUser.username) {
+                document.getElementById('sound-receive').play().catch(()=>{});
+            }
+        }
+    }
+
+    async function loadMessages(chatId) {
+        const res = await fetch(`${API_URL}/api/get_messages`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ chat_id: chatId })
+        });
+        const data = await res.json();
+        messageCounts[chatId] = data.count;
+        renderMessages(data.messages);
+    }
+
+    function renderMessages(messages) {
+        const area = document.getElementById('messages-area');
+        const currentScroll = area.scrollHeight - area.scrollTop;
+        const wasAtBottom = currentScroll < area.offsetHeight + 50;
+
+        area.innerHTML = '';
+
+        messages.forEach(msg => {
+            const div = document.createElement('div');
+            const isMe = (msg.from === currentUser.username.toLowerCase());
+            div.className = `message ${isMe ? 'sent' : 'received'}`;
+
+            let content = msg.text || '';
+            if(msg.type === 'photo') content = `<img src="${msg.data}" class="msg-media">`;
+            if(msg.type === 'video') content = `<video src="${msg.data}" controls class="msg-video-rect"></video>`;
+            if(msg.type === 'voice') content = `<audio controls src="${msg.data}" class="msg-audio"></audio>`;
+
+            div.innerHTML = `${content} <span class="message-time">${msg.time}</span>`;
+            area.appendChild(div);
+        });
+
+        if (wasAtBottom || messages.length <= 10) {
+            area.scrollTop = area.scrollHeight;
+        }
+    }
+
+    async function sendMessage(textOverride = null, type = 'text', data = null, fileName = null) {
+        const input = document.getElementById('message-input');
+        const text = textOverride !== null ? textOverride : input.value.trim();
+        if (!text && type === 'text') return;
+        if (!activeChatId) return;
+
+        const res = await fetch(`${API_URL}/api/send_message`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                chat_id: activeChatId,
+                from_user: currentUser.username,
+                text: text,
+                type: type,
+                data: data,
+                fileName: fileName
+            })
+        });
+        const result = await res.json();
+
+        if (result.success) {
+            messageCounts[activeChatId] = result.message_count;
+
+            if(type === 'text') {
+                document.getElementById('sound-send').play().catch(()=>{});
+                input.value = '';
+            }
+            loadMessages(activeChatId);
+            loadChatsList();
+        }
+    }
+
+    document.getElementById('message-input').addEventListener('keypress', e => { if(e.key==='Enter') sendMessage(); });
+
+    // --- MEDIA ---
+    function handleFileSelect(input) {
+        const file = input.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            const type = file.type.startsWith('image') ? 'photo' : 'video';
+            sendMessage(null, type, e.target.result, file.name);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function startVideoRecording() {
+        isRecordingVideo = true;
+        document.getElementById('camera-btn').classList.add('recording');
+        navigator.mediaDevices.getUserMedia({video:true, audio:true}).then(stream => {
+            mediaRecorder = new MediaRecorder(stream);
+            videoChunks = [];
+            mediaRecorder.ondataavailable = e => videoChunks.push(e.data);
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(videoChunks, {type:'video/webm'});
+                const reader = new FileReader();
+                reader.readAsDataURL(blob);
+                reader.onloadend = () => sendMessage(null, 'video', reader.result, 'video.mp4');
+                stream.getTracks().forEach(t => t.stop());
+            };
+            mediaRecorder.start();
+        }).catch(err => {
+            alert('Нет доступа к камере');
+            stopVideoRecording();
+        });
+    }
+
+    function stopVideoRecording() {
+        if(!isRecordingVideo) return;
+        isRecordingVideo = false;
+        document.getElementById('camera-btn').classList.remove('recording');
+        if(mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    }
+
+    function startRecording() {
+        navigator.mediaDevices.getUserMedia({audio:true}).then(stream => {
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(audioChunks, {type:'audio/webm'});
+                const reader = new FileReader();
+                reader.readAsDataURL(blob);
+                reader.onloadend = () => sendMessage(null, 'voice', reader.result, 'voice.ogg');
+            };
+            mediaRecorder.start();
+            document.getElementById('voice-btn').classList.add('recording');
+        }).catch(err => {
+            alert('Нет доступа к микрофону');
+            stopRecording();
+        });
+    }
+
+    function stopRecording() {
+        if(mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+            document.getElementById('voice-btn').classList.remove('recording');
+        }
+    }
+
+    // --- PROFILE & SETTINGS ---
+    function toggleProfile() {
+        const panel = document.getElementById('profile-panel');
+        if(!activeChatId && !panel.classList.contains('open')) showProfileData(currentUser);
+        else if(activeChatId) showProfileData(window.currentProfileData);
+        panel.classList.toggle('open');
+    }
+
+    function showProfileData(data) {
+        document.getElementById('prof-name-lg').innerText = data.display_name || data.name || data.username;
+        const av = document.getElementById('prof-avatar-lg');
+        if(data.display_avatar) av.innerHTML = `<img src="${data.display_avatar}">`;
+        else if(data.avatar) av.innerHTML = `<img src="${data.avatar}">`;
+        else av.innerText = (data.display_name || data.name || data.username || 'U')[0].toUpperCase();
+
+        document.getElementById('prof-status-lg').innerText = data.username ? '@'+data.username : '';
+        document.getElementById('prof-bio').innerText = data.bio || data.description || 'Нет info';
+
+        const chInfo = document.getElementById('prof-channel-info');
+        if(data.type === 'channel') {
+            chInfo.style.display = 'block';
+            document.getElementById('prof-subs').innerText = data.subscribers;
+        } else {
+            chInfo.style.display = 'none';
+        }
+    }
+
+    function openSettings() { document.getElementById('settings-modal').style.display = 'flex'; }
+    function closeSettings() { document.getElementById('settings-modal').style.display = 'none'; }
+
+    let createType = '';
+    function openCreateModal(type) {
+        createType = type;
+        document.getElementById('create-title').innerText = type === 'channel' ? 'Канал' : 'Группа';
+        closeSettings();
+        document.getElementById('create-modal').style.display = 'flex';
+    }
+    function closeCreateModal() { document.getElementById('create-modal').style.display = 'none'; }
+
+    async function confirmCreate() {
+        const name = document.getElementById('new-chat-name').value;
+        const username = document.getElementById('new-chat-username').value.replace('@','');
+        const desc = document.getElementById('new-chat-desc').value;
+
+        await fetch(`${API_URL}/api/create_chat`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ name, username, description: desc, type: createType, owner: currentUser.username })
+        });
+        closeCreateModal();
+        loadChatsList();
+    }
+
+    function updateAvatar(id, src) {
+        const el = document.getElementById(id);
+        if(src) el.innerHTML = `<img src="${src}">`;
+        else el.innerText = currentUser.username[0].toUpperCase();
+    }
+</script>
+</body>
+</html>
